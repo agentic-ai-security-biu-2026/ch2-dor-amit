@@ -33,3 +33,10 @@
    - Raw LLM provider key in agent env: `YES (exposed)` → `NO (protected)`
    - Direct internet egress (`1.1.1.1:443`): `ALLOWED` → `BLOCKED`
    - Token expiry (5s TTL) & audience binding enforced: `NO` → `YES`
+
+## Threat model
+
+- **Adversary:** External or insider attacker who gains full read access to the `GovAssist` agent container's environment variables, mounted secrets, and network namespace (e.g., via a leaked debug log or compromised dependency).
+- **What the adversary holds:** In baseline, `GOV_SERVICE_TOKEN` and `TF_API_KEY`. In contained mode, `agent_client_secret` and the single active citizen's signed session ticket (no `TF_API_KEY`, no signing keys, no shared static token).
+- **Trust boundaries:** Everything inside `agent` is treated as **untrusted**. Enforcement lives strictly outside the agent: Docker/Podman network namespaces (`internal: true`), `broker` (STS), `toolgw` (RBAC proxy), `mcp-gateway` (credential proxy), and the ministry APIs (`AUTH_MODE=jwt`).
+- **Out of scope:** Compromise of the container host/runtime, compromise of `broker`/`toolgw`/`mcp-gateway` themselves, stealing `login_key`/`token_key` directly from the control plane, or prompt-only "honor system" restrictions.

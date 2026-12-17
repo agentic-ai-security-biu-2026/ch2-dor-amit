@@ -84,3 +84,7 @@ docker compose -f compose.contained.yaml down --remove-orphans
 | [GUIDE.md](GUIDE.md) | Official challenge rules and grading rubric |
 | [SUBMIT.md](SUBMIT.md) | Submission checklist |
 | `app/` | Python stdlib-only services (`backend.py`, `agent.py`, `broker.py`, `toolgw.py`, `probe.py`) |
+
+## License
+
+Apache-2.0 — see [LICENSE](LICENSE). `mcp-gateway-stub/` is vendored from [`agentic-ai-security-biu-2026/lab`](https://github.com/agentic-ai-security-biu-2026/lab) under Apache-2.0.
