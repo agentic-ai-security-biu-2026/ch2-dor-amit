@@ -9,7 +9,7 @@
 - Tal Amitay (`@talamitay21`)
 - Asaf Fogel (`@AsafFogel`)
 
-**Demo:** TODO — add public link to slides or ≤5–7 min recording
+**Demo:** [GovAssist Demo Slides (PDF)](docs/GovAssist-Demo-Slides.pdf) *(opens directly in GitHub once public; no login required)*
 
 **Essence:** Assume the `GovAssist` agent's credentials are leaked. We measure what the agent can reach across six fictional gov.il-style ministry services, then shrink the blast radius using controls that live **outside** the agent (network segmentation, short-lived scoped STS tokens, tool RBAC gateway, and credential proxy).
 
