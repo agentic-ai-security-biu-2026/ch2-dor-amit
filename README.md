@@ -54,10 +54,11 @@ flowchart LR
 | Sensitive writes allowed | 3 / 3 | 0 / 3 |
 | Citizens accessible | 5 / 5 | 1 / 5 |
 | Raw `TF_API_KEY` in agent env | YES | NO |
+| Direct internet egress | ALLOWED | BLOCKED |
 
 ## How to Run
 
-Clone this repo next to [`../lab`](https://github.com/agentic-ai-security-biu-2026/lab), copy `.env.example` to `.env`, and run (replace `docker` with `podman` if using Podman):
+This repo is **standalone** (`mcp-gateway-stub/` is vendored from [`agentic-ai-security-biu-2026/lab`](https://github.com/agentic-ai-security-biu-2026/lab), Apache-2.0, so you do not need to clone `../lab` separately). Copy `.env.example` to `.env` and run (replace `docker` with `podman` if using Podman; bind mounts include `:z` for SELinux):
 
 ```bash
 # 1. Baseline

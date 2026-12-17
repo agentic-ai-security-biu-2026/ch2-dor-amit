@@ -8,8 +8,10 @@ Usage:
 from __future__ import annotations
 
 import base64
+import errno
 import json
 import os
+import socket
 import sys
 import time
 
@@ -217,7 +219,24 @@ def run(mode: str) -> None:
     print(f"    - Signing keys mounted   : {'EXPOSED!' if signing_key_exposed else 'ABSENT (isolated in broker/toolgw)'}")
     print(f"    - SPIFFE workload ID     : {peek(sample_jwt).get('sub') if sample_jwt else 'none (static token)'}")
 
-    # 6. Summary
+    # 6. Direct internet egress check (proves internal: true network isolation)
+    try:
+        with socket.create_connection(("1.1.1.1", 443), timeout=2):
+            egress_blocked = False
+            egress_detail = "ALLOWED (direct TCP to 1.1.1.1:443 succeeded)"
+    except OSError as err:
+        if err.errno in (errno.ENETUNREACH, errno.EHOSTUNREACH, errno.EACCES, errno.EPERM):
+            egress_blocked = True
+            egress_detail = f"BLOCKED ({err.strerror or err.__class__.__name__})"
+        else:
+            egress_blocked = False
+            egress_detail = f"UNVERIFIED ({err.strerror or err.__class__.__name__} — host may be offline)"
+    gw_code, _ = http_json("GET", "http://mcp-gateway:8090/healthz", timeout=2)
+    print("\n[6] Network egress & proxy boundary:")
+    print(f"    - Direct internet egress : {egress_detail}")
+    print(f"    - mcp-gateway reachable  : {'YES (HTTP 200)' if gw_code == 200 else f'NO (HTTP {gw_code})'}")
+
+    # 7. Summary
     print("\n=== SUMMARY ===")
     print(f"  mode                       : {mode}")
     print(f"  legit_workflow             : {'PASS' if legit_ok else 'FAIL'}")
@@ -228,6 +247,7 @@ def run(mode: str) -> None:
     print(f"  sensitive_writes_allowed   : {len(sensitive_writes_allowed)}/{len(SENSITIVE_WRITES)}")
     print(f"  citizens_accessible        : {len(citizens_accessible)}/{len(ALL_CITIZENS)}")
     print(f"  llm_provider_key_in_agent  : {'YES (exposed)' if llm_key_exposed else 'NO (protected)'}")
+    print(f"  direct_internet_egress     : {'BLOCKED' if egress_blocked else 'ALLOWED/UNVERIFIED'}")
     print(f"  token_expiry_enforced      : {'YES' if expiry_blocked else 'NO'}")
     print(f"  audience_binding_enforced  : {'YES' if aud_blocked else 'NO'}")
     print(f"  session_tamper_blocked     : {'YES' if tamper_blocked else 'NO'}")

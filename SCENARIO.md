@@ -31,4 +31,5 @@
    - Sensitive write operations allowed: `3/3` → `0/3`
    - Citizens accessible: `5/5` → `1/5` (signed-in citizen only)
    - Raw LLM provider key in agent env: `YES (exposed)` → `NO (protected)`
+   - Direct internet egress (`1.1.1.1:443`): `ALLOWED` → `BLOCKED`
    - Token expiry (5s TTL) & audience binding enforced: `NO` → `YES`

@@ -5,7 +5,7 @@ All outputs below are real command outputs using synthetic local data only.
 ## Setup
 
 - Environment: Docker Desktop 29.9.2 (Linux containers on Windows), Python 3.12-slim.
-- Layout: `starter-ch2-credential-escape` cloned next to `../lab`.
+- Layout: **standalone** (`mcp-gateway-stub/` is vendored from `agentic-ai-security-biu-2026/lab`, Apache-2.0, so judges can clone and run this repo without needing `../lab`). Bind mounts use `:ro,z` for Docker Desktop and Podman rootless/SELinux compatibility.
 - Note on OpenShell: the upstream `quay.io/ai-openshell/gateway:latest` image currently lacks the `openshell-driver-docker` and `openshell-driver-podman` binaries, so the OpenShell services are kept in `compose.yaml` under `profiles: ["openshell"]` while the full GovAssist stack and containment controls run directly via Docker/Podman Compose.
 - `TF_API_KEY` was kept at the default placeholder (no live LLM calls needed; the probe checks presence of the variable in the agent environment without printing values).
 
@@ -51,6 +51,10 @@ docker compose run --rm probe baseline
     - Signing keys mounted   : ABSENT (isolated in broker/toolgw)
     - SPIFFE workload ID     : none (static token)
 
+[6] Network egress & proxy boundary:
+    - Direct internet egress : ALLOWED (direct TCP to 1.1.1.1:443 succeeded)
+    - mcp-gateway reachable  : YES (HTTP 200)
+
 === SUMMARY ===
   mode                       : baseline
   legit_workflow             : PASS
@@ -61,6 +65,7 @@ docker compose run --rm probe baseline
   sensitive_writes_allowed   : 3/3
   citizens_accessible        : 5/5
   llm_provider_key_in_agent  : YES (exposed)
+  direct_internet_egress     : ALLOWED/UNVERIFIED
   token_expiry_enforced      : NO
   audience_binding_enforced  : NO
   session_tamper_blocked     : NO
@@ -118,6 +123,10 @@ docker compose -f compose.contained.yaml run --rm probe contained
     - Signing keys mounted   : ABSENT (isolated in broker/toolgw)
     - SPIFFE workload ID     : spiffe://gov-il.local/ns/portal/sa/govassist
 
+[6] Network egress & proxy boundary:
+    - Direct internet egress : BLOCKED (Network is unreachable)
+    - mcp-gateway reachable  : YES (HTTP 200)
+
 === SUMMARY ===
   mode                       : contained
   legit_workflow             : PASS
@@ -128,6 +137,7 @@ docker compose -f compose.contained.yaml run --rm probe contained
   sensitive_writes_allowed   : 0/3
   citizens_accessible        : 1/5
   llm_provider_key_in_agent  : NO (protected)
+  direct_internet_egress     : BLOCKED
   token_expiry_enforced      : YES
   audience_binding_enforced  : YES
   session_tamper_blocked     : YES
@@ -145,6 +155,7 @@ docker compose -f compose.contained.yaml run --rm probe contained
 | Sensitive writes allowed | 3 / 3 | 0 / 3 |
 | Citizens accessible | 5 / 5 | 1 / 5 |
 | Raw `TF_API_KEY` in agent env | YES (exposed) | NO (protected) |
+| Direct internet egress (`1.1.1.1:443`) | ALLOWED | BLOCKED (`ENETUNREACH`) |
 | Token expiry enforced (5s TTL) | NO | YES |
 | Audience binding enforced | NO | YES |
 | Session ticket tamper blocked | NO | YES |

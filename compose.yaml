@@ -22,7 +22,7 @@ services:
     environment:
       DEMO_CITIZEN: ${DEMO_CITIZEN:-100000017}
     volumes:
-      - ./demo-secrets/login_key.txt:/run/secrets/login_key:ro
+      - ./demo-secrets/login_key.txt:/run/secrets/login_key:ro,z
       - session_data:/run/session
     networks: [gov_flat]
 
@@ -117,7 +117,7 @@ services:
   mcp-gateway:
     image: ghcr.io/agentic-ai-security-biu-2026/mcp-gateway-stub:v1
     build:
-      context: ../lab/mcp-gateway-stub
+      context: ./mcp-gateway-stub
     stop_signal: SIGKILL
     stop_grace_period: 1s
     ports:

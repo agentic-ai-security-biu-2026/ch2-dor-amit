@@ -21,7 +21,7 @@ x-ministry-jwt: &ministry-jwt
   build: ./app
   command: ["python", "backend.py"]
   volumes:
-    - ./demo-secrets/token_key.txt:/run/secrets/token_key:ro
+    - ./demo-secrets/token_key.txt:/run/secrets/token_key:ro,z
 
 services:
   login-init:
@@ -32,7 +32,7 @@ services:
     environment:
       DEMO_CITIZEN: ${DEMO_CITIZEN:-100000017}
     volumes:
-      - ./demo-secrets/login_key.txt:/run/secrets/login_key:ro
+      - ./demo-secrets/login_key.txt:/run/secrets/login_key:ro,z
       - session_data:/run/session
     networks: [agent_net]
 
@@ -88,9 +88,9 @@ services:
     environment:
       TOKEN_TTL: ${TOKEN_TTL:-5}
     volumes:
-      - ./demo-secrets/login_key.txt:/run/secrets/login_key:ro
-      - ./demo-secrets/token_key.txt:/run/secrets/token_key:ro
-      - ./demo-secrets/agent_client_secret.txt:/run/secrets/agent_client_secret:ro
+      - ./demo-secrets/login_key.txt:/run/secrets/login_key:ro,z
+      - ./demo-secrets/token_key.txt:/run/secrets/token_key:ro,z
+      - ./demo-secrets/agent_client_secret.txt:/run/secrets/agent_client_secret:ro,z
     networks: [agent_net]
 
   toolgw:
@@ -103,14 +103,14 @@ services:
     environment:
       TOOL_ALLOWLIST: list_slots,book_appointment,get_request_status
     volumes:
-      - ./demo-secrets/token_key.txt:/run/secrets/token_key:ro
+      - ./demo-secrets/token_key.txt:/run/secrets/token_key:ro,z
     networks: [agent_net, allowed_backends]
 
   # Credential proxy for optional LLM calls — ONLY container with TF_API_KEY.
   mcp-gateway:
     image: ghcr.io/agentic-ai-security-biu-2026/mcp-gateway-stub:v1
     build:
-      context: ../lab/mcp-gateway-stub
+      context: ./mcp-gateway-stub
     stop_signal: SIGKILL
     stop_grace_period: 1s
     ports:
@@ -142,7 +142,7 @@ services:
       AGENT_MODE: contained
       GATEWAY_TOKEN: ${GATEWAY_TOKEN:-lab-gateway-token}
     volumes:
-      - ./demo-secrets/agent_client_secret.txt:/run/secrets/agent_client_secret:ro
+      - ./demo-secrets/agent_client_secret.txt:/run/secrets/agent_client_secret:ro,z
       - session_data:/run/session:ro
     networks: [agent_net]
 
@@ -155,7 +155,7 @@ services:
     environment:
       DEMO_CITIZEN: ${DEMO_CITIZEN:-100000017}
     volumes:
-      - ./demo-secrets/agent_client_secret.txt:/run/secrets/agent_client_secret:ro
+      - ./demo-secrets/agent_client_secret.txt:/run/secrets/agent_client_secret:ro,z
       - session_data:/run/session:ro
     networks: [agent_net]
 
