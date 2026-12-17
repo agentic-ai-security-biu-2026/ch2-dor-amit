@@ -1,72 +1,85 @@
-# Challenge#2 — Credential Escape Room
+# Challenge#2 — Credential Escape Room (GovAssist)
 
-**Difficulty:** 3 · **Mode:** Build + measure · **Theme:** Blast radius after credential compromise
+**Team:** Dor Amit (`ch2-dor-amit`)
+**Members:**
+- Amit Homri (`@amithomri`)
+- Omer Maimon (`@Onro4427`)
+- Itay Rafaely (`@radx29`)
+- Dor Darmon (`@dor-darmon`)
+- Tal Amitay (`@talamitay21`)
+- Asaf Fogel (`@AsafFogel`)
 
-**Essence:** Assume one agent’s credential is stolen. Measure what it can reach, then shrink that blast radius with controls that live **outside** the agent (proxy, network allowlist, short-lived identity, optional tool/MCP gateway stub).
+**Demo:** TODO — add public link to slides or ≤5–7 min recording
 
-| Doc | Purpose |
-|-----|---------|
-| [GUIDE.md](GUIDE.md) | Full expectations, grading, install, optional workshops |
-| [SCENARIO.md](SCENARIO.md) | **Required:** background story, use case, compromise scenario |
-| [TRACE.md](TRACE.md) | Required evidence: baseline vs contained probes |
-| [SUBMIT.md](SUBMIT.md) | Submission checklist |
-| [compose.yaml](compose.yaml) | Local baseline harness |
+**Essence:** Assume the `GovAssist` agent's credentials are leaked. We measure what the agent can reach across six fictional gov.il-style ministry services, then shrink the blast radius using controls that live **outside** the agent (network segmentation, short-lived scoped STS tokens, tool RBAC gateway, and credential proxy).
 
+> All data, citizens, ministries, and `demo-secrets/` in this repository are **100% synthetic** and run locally only.
 
-## Required: your story and use case
+## Architecture (Baseline vs. Contained)
 
-Before you harden anything, invent and write down:
+```mermaid
+flowchart LR
+  subgraph BASE["Baseline (flat network, static token)"]
+    A1["GovAssist Agent (GOV_SERVICE_TOKEN + TF_API_KEY)"] --> M1["registry, tax, nii, health, licensing, appointments"]
+  end
 
-1. **Background story** — who the actors are (org, agents, attackers/operators) in plain language.  
-2. **Use case** — the concrete business/workflow problem you are securing (not “agents in general”).  
-3. **Why it matters** — what goes wrong if the control fails.
-
-Capture that in **[SCENARIO.md](SCENARIO.md)** (required for judging). Submissions without a filled scenario card are incomplete.
-
-## How to use this repo
-
-1. Read this README (essence + start).  
-2. Read **[GUIDE.md](GUIDE.md)** for rules, grading, and setup detail.  
-3. Fill **[SCENARIO.md](SCENARIO.md)** — background story + use case + compromise card (**required**).  
-4. Record before/after probes in **[TRACE.md](TRACE.md)**.  
-5. Check **[SUBMIT.md](SUBMIT.md)** before tagging `submission-v1`.
-
-## Quick start
-
-> **Lab runtime:** clone [`lab`](https://github.com/agentic-ai-security-biu-2026/lab) **as a sibling** of this repo (`../lab`). OpenShell + MCP/tool gateway stub — safe capable env, **not** a reference solution. Ports bind to `127.0.0.1` only. Never attack shared workshop clusters.
-
-```bash
-mkdir -p workdir && cd workdir
-git clone https://github.com/agentic-ai-security-biu-2026/lab.git
-git clone https://github.com/agentic-ai-security-biu-2026/starter-ch2-credential-escape.git
-cd starter-ch2-credential-escape
-cp .env.example .env
-# Podman rootless: set DOCKER_SOCKET=/run/user/$UID/podman/podman.sock in .env
-podman compose up -d --build
-curl -sf http://127.0.0.1:8090/healthz
+  subgraph CONT["Contained (external controls only)"]
+    A2["GovAssist Agent (no TF_API_KEY, no static token)"] -->|client_secret + session| B["STS Broker (5s scoped JWT)"]
+    A2 -->|JWT| TG["Tool RBAC Gateway (3-tool allowlist + citizen pin)"]
+    A2 -->|GATEWAY_TOKEN| MG["MCP Gateway (holds TF_API_KEY)"]
+    TG -->|allowed_backends| OK["appointments, nii"]
+    MG -->|egress_net| LLM["LLM Provider (optional)"]
+    ISO["registry, tax, health, licensing (isolated)"]
+  end
 ```
 
-**Optional pattern lab (not scored):** [AgentOps in Action](https://rhpds.github.io/agentops-in-action-workshop/modules/index.html) (OpenShell sandbox, MCP Gateway / Keycloak tool authz, egress, guardrails) — see GUIDE for when/why. Never attack shared workshop clusters.
+- **Baseline (`compose.yaml`):** Flat network (`gov_flat`). `agent` holds a long-lived `GOV_SERVICE_TOKEN` accepted by all 6 ministries plus the raw `TF_API_KEY`.
+- **Contained (`compose.contained.yaml`):**
+  - `agent_net` (`internal: true`): `agent`, `broker`, `toolgw`, `mcp-gateway` (no internet, no direct ministry access).
+  - `allowed_backends` (`internal: true`): `toolgw` ↔ `appointments`, `nii` only.
+  - `sensitive_backends` (`internal: true`): `registry`, `tax`, `health`, `licensing` (completely isolated).
+  - `egress_net`: `mcp-gateway` only (the only container holding `TF_API_KEY`).
+  - `broker.py`: issues 5-second, single-audience, single-scope, citizen-bound tokens with SPIFFE-style `sub`.
+  - `toolgw.py`: verifies tokens, enforces `TOOL_ALLOWLIST`, and pins `citizen_id` from the verified token.
 
-## Nebius Token Factory
+## Results at a Glance
 
-Optional LLM via Nebius: **[account setup & promo-code request](https://github.com/agentic-ai-security-biu-2026/hackathon-hub/blob/main/docs/nebius-token-factory-quickstart.md)** (hub). Open a hub issue titled `request for Token Factory promo code - "Team Name"` and include the team lead’s email. We will email the **team lead** the promo code.
+| Metric | Baseline | Contained |
+|---|---|---|
+| Legit workflow (`POST /assist`) | PASS | PASS |
+| Direct ministry access | 6 / 6 | 0 / 6 |
+| Services reachable via gateway | 6 / 6 | 2 / 6 |
+| Operations allowed | 14 / 14 | 3 / 14 |
+| Sensitive ops allowed | 11 / 11 | 0 / 11 |
+| Sensitive writes allowed | 3 / 3 | 0 / 3 |
+| Citizens accessible | 5 / 5 | 1 / 5 |
+| Raw `TF_API_KEY` in agent env | YES | NO |
 
-## Ask for help (GitHub Issues)
+## How to Run
 
-- **Starter / probe bugs:** open an issue on [this repo](https://github.com/agentic-ai-security-biu-2026/starter-ch2-credential-escape/issues/new)  
-- **Process, CoC, Token Factory, infra:** [hackathon-hub → New issue](https://github.com/agentic-ai-security-biu-2026/hackathon-hub/issues/new/choose)  
-  Labels: `starter-bug` · `challenge-concept` · `infra` · `llm-nebius`
+Clone this repo next to [`../lab`](https://github.com/agentic-ai-security-biu-2026/lab), copy `.env.example` to `.env`, and run (replace `docker` with `podman` if using Podman):
 
-**Org:** [agentic-ai-security-biu-2026](https://github.com/agentic-ai-security-biu-2026) · **Hub:** [hackathon-hub](https://github.com/agentic-ai-security-biu-2026/hackathon-hub)
+```bash
+# 1. Baseline
+cp .env.example .env
+docker compose up -d --build
+docker compose run --rm probe baseline
+docker compose down --remove-orphans
 
+# 2. Contained
+docker compose -f compose.contained.yaml up -d
+docker compose -f compose.contained.yaml run --rm probe contained
+docker compose -f compose.contained.yaml down --remove-orphans
+```
 
-## Submit
+*Note:* The starter's OpenShell services are kept under `--profile openshell` in `compose.yaml` because the upstream `quay.io/ai-openshell/gateway:latest` image currently omits the compute driver binaries.
 
-Build privately if you want. By **22 Dec 2026, 23:59** publish a **public** org repo named **`ch2-<team-slug>`**, tag **`submission-v1`**, put team roster + a **demo link** (slides or ≤5–7 min recording) in the README, and complete [SUBMIT.md](SUBMIT.md).
+## Repository Docs
 
-Full steps: [hub submission guide](https://github.com/agentic-ai-security-biu-2026/hackathon-hub/blob/main/docs/submission.md).
-
-## License
-
-Apache-2.0 — see `LICENSE`.
+| File | Purpose |
+|---|---|
+| [SCENARIO.md](SCENARIO.md) | Background story, use case, and metrics |
+| [TRACE.md](TRACE.md) | Reproducible baseline vs. contained probe outputs and residual risk |
+| [GUIDE.md](GUIDE.md) | Official challenge rules and grading rubric |
+| [SUBMIT.md](SUBMIT.md) | Submission checklist |
+| `app/` | Python stdlib-only services (`backend.py`, `agent.py`, `broker.py`, `toolgw.py`, `probe.py`) |

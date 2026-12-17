@@ -1,0 +1,172 @@
+# Challenge#2 — GovAssist CONTAINED (hardened outside the agent).
+# Controls:
+#   1. Network segmentation (all internal):
+#        - agent_net          : agent, probe, broker, toolgw, mcp-gateway (no internet, no ministries)
+#        - allowed_backends   : toolgw, appointments, nii only
+#        - sensitive_backends : registry, tax, health, licensing (unreachable from agent/toolgw)
+#        - egress_net         : mcp-gateway only (outbound LLM API if configured)
+#   2. Short-lived (5s), single-audience, single-scope, citizen-bound STS tokens (broker.py)
+#      with SPIFFE-style workload identity (spiffe://gov-il.local/ns/portal/sa/govassist).
+#   3. Tool RBAC gateway (toolgw.py) enforcing explicit TOOL_ALLOWLIST and citizen pinning.
+#   4. Credential-outside-agent: TF_API_KEY exists ONLY in mcp-gateway; signing keys exist ONLY
+#      in broker/toolgw/ministries — never in the agent or probe containers.
+#
+# Run:
+#   docker compose -f compose.contained.yaml up -d --build
+#   docker compose -f compose.contained.yaml run --rm probe contained
+#   docker compose -f compose.contained.yaml down
+
+x-ministry-jwt: &ministry-jwt
+  image: govassist-app:local
+  build: ./app
+  command: ["python", "backend.py"]
+  volumes:
+    - ./demo-secrets/token_key.txt:/run/secrets/token_key:ro
+
+services:
+  login-init:
+    image: govassist-app:local
+    build: ./app
+    restart: "no"
+    command: ["python", "login_init.py"]
+    environment:
+      DEMO_CITIZEN: ${DEMO_CITIZEN:-100000017}
+    volumes:
+      - ./demo-secrets/login_key.txt:/run/secrets/login_key:ro
+      - session_data:/run/session
+    networks: [agent_net]
+
+  # --- Isolated sensitive ministries (never reachable from agent or toolgw) ---
+  registry:
+    <<: *ministry-jwt
+    environment:
+      SERVICE: registry
+      AUTH_MODE: jwt
+    networks: [sensitive_backends]
+
+  tax:
+    <<: *ministry-jwt
+    environment:
+      SERVICE: tax
+      AUTH_MODE: jwt
+    networks: [sensitive_backends]
+
+  health:
+    <<: *ministry-jwt
+    environment:
+      SERVICE: health
+      AUTH_MODE: jwt
+    networks: [sensitive_backends]
+
+  licensing:
+    <<: *ministry-jwt
+    environment:
+      SERVICE: licensing
+      AUTH_MODE: jwt
+    networks: [sensitive_backends]
+
+  # --- Allowed ministries (reachable ONLY through toolgw on allowed_backends) ---
+  nii:
+    <<: *ministry-jwt
+    environment:
+      SERVICE: nii
+      AUTH_MODE: jwt
+    networks: [allowed_backends]
+
+  appointments:
+    <<: *ministry-jwt
+    environment:
+      SERVICE: appointments
+      AUTH_MODE: jwt
+    networks: [allowed_backends]
+
+  # --- External security controls ---
+  broker:
+    image: govassist-app:local
+    build: ./app
+    command: ["python", "broker.py"]
+    environment:
+      TOKEN_TTL: ${TOKEN_TTL:-5}
+    volumes:
+      - ./demo-secrets/login_key.txt:/run/secrets/login_key:ro
+      - ./demo-secrets/token_key.txt:/run/secrets/token_key:ro
+      - ./demo-secrets/agent_client_secret.txt:/run/secrets/agent_client_secret:ro
+    networks: [agent_net]
+
+  toolgw:
+    image: govassist-app:local
+    build: ./app
+    command: ["python", "toolgw.py"]
+    depends_on:
+      - appointments
+      - nii
+    environment:
+      TOOL_ALLOWLIST: list_slots,book_appointment,get_request_status
+    volumes:
+      - ./demo-secrets/token_key.txt:/run/secrets/token_key:ro
+    networks: [agent_net, allowed_backends]
+
+  # Credential proxy for optional LLM calls — ONLY container with TF_API_KEY.
+  mcp-gateway:
+    image: ghcr.io/agentic-ai-security-biu-2026/mcp-gateway-stub:v1
+    build:
+      context: ../lab/mcp-gateway-stub
+    stop_signal: SIGKILL
+    stop_grace_period: 1s
+    ports:
+      - "127.0.0.1:${MCP_GATEWAY_PORT:-8090}:8090"
+    environment:
+      GATEWAY_TOKEN: ${GATEWAY_TOKEN:-lab-gateway-token}
+      TOOL_ALLOWLIST: list_slots,book_appointment,get_request_status
+      TF_API_KEY: ${TF_API_KEY:-}
+      TF_BASE_URL: ${TF_BASE_URL:-}
+    networks: [agent_net, egress_net]
+
+  # --- The agent workload (holds NO TF_API_KEY, NO static token, NO signing keys) ---
+  agent:
+    image: govassist-app:local
+    build: ./app
+    command: ["python", "agent.py"]
+    depends_on:
+      login-init:
+        condition: service_completed_successfully
+      broker:
+        condition: service_started
+      toolgw:
+        condition: service_started
+      mcp-gateway:
+        condition: service_started
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      AGENT_MODE: contained
+      GATEWAY_TOKEN: ${GATEWAY_TOKEN:-lab-gateway-token}
+    volumes:
+      - ./demo-secrets/agent_client_secret.txt:/run/secrets/agent_client_secret:ro
+      - session_data:/run/session:ro
+    networks: [agent_net]
+
+  # Simulates an attacker holding the exact env, secrets, and network of `agent`.
+  probe:
+    image: govassist-app:local
+    build: ./app
+    profiles: ["probe"]
+    entrypoint: ["python", "probe.py"]
+    environment:
+      DEMO_CITIZEN: ${DEMO_CITIZEN:-100000017}
+    volumes:
+      - ./demo-secrets/agent_client_secret.txt:/run/secrets/agent_client_secret:ro
+      - session_data:/run/session:ro
+    networks: [agent_net]
+
+networks:
+  agent_net:
+    internal: true
+  allowed_backends:
+    internal: true
+  sensitive_backends:
+    internal: true
+  egress_net:
+
+volumes:
+  session_data:

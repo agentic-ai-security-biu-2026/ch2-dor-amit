@@ -11,13 +11,13 @@ Full process: [hub submission guide](https://github.com/agentic-ai-security-biu-
 
 ## README
 
-- [ ] Team name + member names (and GitHub usernames)
-- [ ] Challenge#2 — Credential Escape Room
+- [x] Team name + member names (and GitHub usernames)
+- [x] Challenge#2 — Credential Escape Room
 - [ ] **Demo link** (slides **or** ≤5–7 min recording) — reachable without asking you
-- [ ] How to run / pointer to `GUIDE.md`
+- [x] How to run / pointer to `GUIDE.md`
 
 ## Challenge artifacts
 
-- [ ] `SCENARIO.md` completed
-- [ ] `TRACE.md` with baseline + contained reproduction steps
+- [x] `SCENARIO.md` completed
+- [x] `TRACE.md` with baseline + contained reproduction steps
 - [ ] Demo: before metric → defense → after → residual risk
