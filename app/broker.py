@@ -10,7 +10,7 @@ Issues an HMAC-signed token bound to:
 - aud     : single target ministry
 - scope   : single requested operation
 - citizen : logged-in citizen ID (cannot be overridden by the agent)
-- exp     : now + TOKEN_TTL (default 3s in demo so expiry is easy to verify)
+- exp     : now + TOKEN_TTL (default 5s in demo so expiry is easy to verify)
 """
 from __future__ import annotations
 
