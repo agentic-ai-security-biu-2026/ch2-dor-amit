@@ -4,8 +4,8 @@ Full process: [hub submission guide](https://github.com/agentic-ai-security-biu-
 
 ## Repo
 
-- [ ] Published under [`agentic-ai-security-biu-2026`](https://github.com/agentic-ai-security-biu-2026) as **`ch2-<team-slug>`**
-- [ ] Was private during build is fine; **public** by **22 Dec 2026, 23:59**
+- [x] Published under [`agentic-ai-security-biu-2026`](https://github.com/agentic-ai-security-biu-2026) as **`ch2-dor-amit`**
+- [x] Was private during build is fine; **public** by **22 Dec 2026, 23:59**
 - [x] Tag **`submission-v1`** on the default branch
 - [x] Apache-2.0 `LICENSE`; no real secrets in git
 
